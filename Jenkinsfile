@@ -57,7 +57,16 @@ pipeline {
             steps {
                 echo 'Executing NUnit automated tests...'
 
-                bat 'dotnet test Practice_JK-Allure.csproj --no-build --logger "console;verbosity=normal"'
+                script {
+                    def testExitCode = bat(
+                        script: 'dotnet test Practice_JK-Allure.csproj --no-build --logger "console;verbosity=normal"',
+                        returnStatus: true
+                    )
+
+                    if (testExitCode != 0) {
+                        unstable("Tests reported failures (exit code ${testExitCode}). See the Allure report.")
+                    }
+                }
             }
         }
 
