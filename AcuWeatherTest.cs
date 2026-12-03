@@ -1,4 +1,5 @@
-﻿using Allure.NUnit;
+﻿using Allure.Net.Commons.Attributes;
+using Allure.NUnit;
 using OpenQA.Selenium;
 
 namespace Selenium_Final_with_Accuweather.Selenium
@@ -21,15 +22,32 @@ namespace Selenium_Final_with_Accuweather.Selenium
         [Test]
         public void AccweatherWebTest()
         {
-            // Accept cookies
-            WaitForElementClickable(AcceptCookiesBtn).Click();
+            AcceptCookies();
 
-            // Enter the location in the search field
+            SearchForLocation(LocationToSearch);
+
+            SelectFirstSearchResult();
+
+            VerifyLocationHeaderContains(LocationToSearch);
+        }
+
+        [AllureStep("Accept the cookie consent")]
+        private void AcceptCookies()
+        {
+            WaitForElementClickable(AcceptCookiesBtn).Click();
+        }
+
+        [AllureStep("Search for location: {location}")]
+        private void SearchForLocation(string location)
+        {
             IWebElement searchInputField = WaitForElementVisible(SearchInput);
 
-            searchInputField.SendKeys(LocationToSearch);
+            searchInputField.SendKeys(location);
+        }
 
-            // Wait for the search results and click the first result
+        [AllureStep("Select the first search result")]
+        private void SelectFirstSearchResult()
+        {
             IWebElement firstSearchResultElement = wait.Until(driver =>
             {
                 IWebElement container = driver.FindElement(ResultContainer);
@@ -43,14 +61,17 @@ namespace Selenium_Final_with_Accuweather.Selenium
             })!;
 
             firstSearchResultElement.Click();
+        }
 
-            // Verify the city name in the weather page header
+        [AllureStep("Verify the weather header contains: {expectedLocation}")]
+        private void VerifyLocationHeaderContains(string expectedLocation)
+        {
             IWebElement cityWeatherHeader = WaitForElementVisible(LocationHeader);
 
             Assert.That(
                 cityWeatherHeader.Text,
-                Does.Contain(LocationToSearch),
-                $"City name in header does not match. Expected: {LocationToSearch}, Actual: {cityWeatherHeader.Text}");
+                Does.Contain(expectedLocation),
+                $"City name in header does not match. Expected: {expectedLocation}, Actual: {cityWeatherHeader.Text}");
         }
     }
 }
