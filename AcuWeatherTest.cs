@@ -1,7 +1,9 @@
-﻿using OpenQA.Selenium;
+﻿using Allure.NUnit;
+using OpenQA.Selenium;
 
 namespace Selenium_Final_with_Accuweather.Selenium
 {
+    [AllureNUnit]
     internal class AccweatherTest : BaseTest
     {
         private static readonly By AcceptCookiesBtn = By.Id("ketch-banner-button-primary");
