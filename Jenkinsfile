@@ -5,17 +5,23 @@ pipeline {
     stages {
         stage('Welcome') {
             steps {
-                echo 'Welcome to my first Jenkins pipeline!'
-                echo 'Starting Jenkins execution...'
+                echo 'Welcome to my Jenkins pipeline!'
+                echo 'Starting automation test execution...'
             }
         }
 
         stage('Check Environment') {
             steps {
-                echo 'Checking build environment'
+                echo 'Checking build environment...'
+
                 bat 'whoami'
-                bat 'dotnet --version'
                 bat 'git --version'
+
+                withDotNet(sdk: 'dotnet_10') {
+                    bat 'where.exe dotnet'
+                    bat 'dotnet --version'
+                    bat 'dotnet --info'
+                }
 
                 script {
                     def allureHome = tool 'allure'
@@ -30,20 +36,26 @@ pipeline {
         stage('Restore Dependencies') {
             steps {
                 echo 'Restoring project dependencies...'
-                bat 'dotnet restore Practice_JK-Allure.csproj'
+
+                withDotNet(sdk: 'dotnet_10') {
+                    bat 'dotnet restore Practice_JK-Allure.csproj'
+                }
             }
         }
 
         stage('Build Project') {
             steps {
                 echo 'Building the automation project...'
-                bat 'dotnet build Practice_JK-Allure.csproj --no-restore'
+
+                withDotNet(sdk: 'dotnet_10') {
+                    bat 'dotnet build Practice_JK-Allure.csproj --no-restore'
+                }
             }
         }
 
         stage('Clean Previous Allure Results') {
             steps {
-                echo 'Cleaning previous Allure results...'
+                echo 'Removing previous Allure results...'
 
                 bat '''
                     if exist allure-results (
@@ -57,14 +69,20 @@ pipeline {
             steps {
                 echo 'Executing NUnit automated tests...'
 
-                script {
-                    def testExitCode = bat(
-                        script: 'dotnet test Practice_JK-Allure.csproj --no-build --logger "console;verbosity=normal"',
-                        returnStatus: true
-                    )
+                withDotNet(sdk: 'dotnet_10') {
+                    script {
+                        def testExitCode = bat(
+                            script: '''
+                                dotnet test Practice_JK-Allure.csproj --no-build --logger "console;verbosity=normal"
+                            ''',
+                            returnStatus: true
+                        )
 
-                    if (testExitCode != 0) {
-                        unstable("Tests reported failures (exit code ${testExitCode}). See the Allure report.")
+                        if (testExitCode != 0) {
+                            unstable("Automated tests reported failures. Exit code: ${testExitCode}. Check the Allure report.")
+                        } else {
+                            echo 'All automated tests passed!'
+                        }
                     }
                 }
             }
@@ -72,7 +90,7 @@ pipeline {
 
         stage('Verify Allure Results') {
             steps {
-                echo 'Checking generated Allure results...'
+                echo 'Verifying generated Allure results...'
 
                 bat '''
                     if not exist allure-results (
@@ -85,9 +103,9 @@ pipeline {
             }
         }
 
-        stage('Pipeline Complete !') {
+        stage('Pipeline Complete') {
             steps {
-                echo 'Basic Jenkins pipeline completed successfully!'
+                echo 'Automation pipeline completed successfully!'
             }
         }
     }
@@ -107,6 +125,11 @@ pipeline {
                     echo 'Allure results directory not found. Skipping report publication.'
                 }
             }
+        }
+
+        cleanup {
+            echo 'Cleaning Jenkins workspace...'
+            deleteDir()
         }
     }
 }
