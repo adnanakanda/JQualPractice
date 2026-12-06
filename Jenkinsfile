@@ -2,7 +2,46 @@
 pipeline {
     agent any
 
+    parameters {
+        choice(
+            name: 'BROWSER',
+            choices: ['Chrome', 'Firefox', 'Edge'],
+            description: 'Select the browser for test execution'
+        )
+
+        choice(
+            name: 'TEST_CATEGORY',
+            choices: ['ALL', 'UI', 'API'],
+            description: 'Select which category of tests to execute'
+        )
+
+        choice(
+            name: 'TEST_ENVIRONMENT',
+            choices: ['QA', 'Staging', 'Production'],
+            description: 'Select the target environment'
+        )
+
+        booleanParam(
+            name: 'HEADLESS',
+            defaultValue: true,
+            description: 'Run browser tests in headless mode'
+        )
+    }
+
+    triggers {
+        cron('H 9 * * 1-5')
+    }
+
     stages {
+        stage('Display Parameters') {
+            steps {
+                echo "Selected Browser: ${params.BROWSER}"
+                echo "Selected Test Category: ${params.TEST_CATEGORY}"
+                echo "Selected Environment: ${params.TEST_ENVIRONMENT}"
+                echo "Headless Mode: ${params.HEADLESS}"
+            }
+        }
+
         stage('Welcome') {
             steps {
                 echo 'Welcome to my Jenkins pipeline!'
@@ -105,7 +144,7 @@ pipeline {
 
         stage('Pipeline Complete') {
             steps {
-                echo 'Automation pipeline completed successfully!'
+                echo 'Automation pipeline execution completed!'
             }
         }
     }
@@ -114,6 +153,8 @@ pipeline {
         always {
             script {
                 if (fileExists('allure-results')) {
+
+                    // 1. Generate and publish Allure report
                     echo 'Publishing Allure report...'
 
                     allure(
@@ -121,8 +162,56 @@ pipeline {
                         jdk: '',
                         results: [[path: 'allure-results']]
                     )
+
+                    // 2. Compress Allure results
+                    echo 'Creating Allure results ZIP...'
+
+                    bat '''
+                        powershell -NoProfile -ExecutionPolicy Bypass -Command "Compress-Archive -Path 'allure-results\\*' -DestinationPath 'allure-results.zip' -Force"
+                    '''
+
+                    // 3. Archive ZIP in Jenkins
+                    echo 'Archiving Allure results...'
+
+                    archiveArtifacts(
+                        artifacts: 'allure-results.zip',
+                        fingerprint: true
+                    )
+
+                    // 4. Send email with ZIP attachment and build link
+                    echo 'Sending Allure report email...'
+
+                    emailext(
+                        to: 'adnan54990@gmail.com',
+                        subject: "Allure Report - Build #${env.BUILD_NUMBER}",
+                        body: """
+                            Automation test execution completed.
+
+                            Jenkins Build:
+                            ${env.BUILD_URL}
+
+                            Please find the Allure results ZIP attached.
+                        """,
+                        attachmentsPattern: 'allure-results.zip'
+                    )
+
                 } else {
-                    echo 'Allure results directory not found. Skipping report publication.'
+                    echo 'Allure results not found. Skipping report generation and ZIP attachment.'
+
+                    emailext(
+                        to: 'adnan54990@gmail.com',
+                        subject: "Jenkins Build #${env.BUILD_NUMBER} - ${currentBuild.currentResult}",
+                        body: """
+                            Automation pipeline execution finished.
+
+                            Status: ${currentBuild.currentResult}
+
+                            Jenkins Build:
+                            ${env.BUILD_URL}
+
+                            No Allure results were generated.
+                        """
+                    )
                 }
             }
         }
