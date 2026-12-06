@@ -1,4 +1,6 @@
-﻿using OpenQA.Selenium;
+﻿using Allure.Net.Commons;
+using NUnit.Framework.Interfaces;
+using OpenQA.Selenium;
 using OpenQA.Selenium.Chrome;
 using OpenQA.Selenium.Support.UI;
 
@@ -23,6 +25,7 @@ namespace Selenium_Final_with_Accuweather.Selenium
             wait = new WebDriverWait(
                 driver,
                 TimeSpan.FromSeconds(MaxWait));
+            wait.IgnoreExceptionTypes(typeof(NoSuchElementException), typeof(StaleElementReferenceException));
 
             driver.Manage().Window.Maximize();
             driver.Navigate().GoToUrl(Url);
@@ -31,8 +34,56 @@ namespace Selenium_Final_with_Accuweather.Selenium
         [TearDown]
         public void TearDown()
         {
-            driver?.Quit();
-            driver?.Dispose();
+            try
+            {
+                if (TestContext.CurrentContext.Result.Outcome.Status == TestStatus.Failed)
+                {
+                    CaptureFailureScreenshot();
+                }
+            }
+            finally
+            {
+                driver?.Quit();
+                driver?.Dispose();
+            }
+        }
+
+        private void CaptureFailureScreenshot()
+        {
+            try
+            {
+                if (driver is not ITakesScreenshot screenshotDriver)
+                {
+                    return;
+                }
+
+                try
+                {
+                    wait.Until(_ =>
+                    {
+                        object? readyState = ((IJavaScriptExecutor)driver)
+                            .ExecuteScript("return document.readyState");
+                        return string.Equals(readyState?.ToString(), "complete", StringComparison.OrdinalIgnoreCase);
+                    });
+                }
+                catch (WebDriverException)
+                {
+                    // Best-effort wait only; still capture whatever is on screen.
+                }
+
+                Screenshot screenshot = screenshotDriver.GetScreenshot();
+
+                AllureApi.AddAttachment(
+                    "Failed Test Screenshot",
+                    "image/png",
+                    screenshot.AsByteArray,
+                    ".png");
+            }
+            catch (Exception ex)
+            {
+                TestContext.Progress.WriteLine(
+                    $"Failed to capture or attach screenshot: {ex.Message}");
+            }
         }
 
         protected IWebElement WaitForElementClickable(By locator)
