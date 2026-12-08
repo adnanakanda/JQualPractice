@@ -28,7 +28,30 @@ namespace Selenium_Final_with_Accuweather.Selenium
 
             SelectFirstSearchResult();
 
-            VerifyLocationHeaderContains(LocationToSearch);
+            string actualHeader = GetLocationHeaderText();
+
+            Assert.That(
+                actualHeader,
+                Does.Contain(LocationToSearch),
+                $"City name in header does not match. Expected: {LocationToSearch}, Actual: {actualHeader}");
+        }
+
+        [Test]
+        [AllureDescription("Intentional failure demo: checks for the wrong city so the test fails and captures a screenshot.")]
+        public void AccweatherWebTest_FailingAssertionDemo()
+        {
+            AcceptCookies();
+
+            SearchForLocation(LocationToSearch);
+
+            SelectFirstSearchResult();
+
+            string actualHeader = GetLocationHeaderText();
+
+            Assert.That(
+                actualHeader,
+                Does.Contain("Los Angeles"),
+                $"Intentional failure demo. Expected header to contain: Los Angeles, Actual: {actualHeader}");
         }
 
         [AllureStep("Accept the cookie consent")]
@@ -63,15 +86,15 @@ namespace Selenium_Final_with_Accuweather.Selenium
             firstSearchResultElement.Click();
         }
 
-        [AllureStep("Verify the weather header contains: {expectedLocation}")]
-        private void VerifyLocationHeaderContains(string expectedLocation)
+        [AllureStep("Get the location header text")]
+        private string GetLocationHeaderText()
         {
-            IWebElement cityWeatherHeader = WaitForElementVisible(LocationHeader);
-
-            Assert.That(
-                cityWeatherHeader.Text,
-                Does.Contain(expectedLocation),
-                $"City name in header does not match. Expected: {expectedLocation}, Actual: {cityWeatherHeader.Text}");
+            return wait.Until(driver =>
+            {
+                IWebElement element = driver.FindElement(LocationHeader);
+                string text = element.Text.Trim();
+                return element.Displayed && text.Length > 0 ? text : null;
+            })!;
         }
     }
 }
