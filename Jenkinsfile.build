@@ -1,0 +1,51 @@
+pipeline {
+    agent any
+
+    triggers {
+        // Poll GitHub for changes (no webhook required).
+        pollSCM('H/5 * * * *')
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                echo 'Checking out source code...'
+                checkout scm
+            }
+        }
+
+        stage('Restore') {
+            steps {
+                echo 'Restoring dependencies...'
+                withDotNet(sdk: 'dotnet_10') {
+                    bat 'dotnet restore Practice_JK-Allure.csproj'
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                echo 'Building application...'
+                withDotNet(sdk: 'dotnet_10') {
+                    bat 'dotnet build Practice_JK-Allure.csproj --configuration Release --no-restore'
+                }
+            }
+        }
+
+        stage('Trigger Test Job') {
+            steps {
+                echo 'Triggering downstream test job...'
+                build job: 'Jenkins-Practice ppl', wait: false
+            }
+        }
+    }
+
+    post {
+        failure {
+            echo 'Build failed. Test job was not triggered.'
+        }
+        cleanup {
+            deleteDir()
+        }
+    }
+}
